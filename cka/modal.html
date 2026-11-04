@@ -1,0 +1,509 @@
+
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>自訂彈出視窗</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    font-family: "Microsoft JhengHei", Arial, sans-serif;
+    margin: 0;
+    background: #f5f5f5;
+}
+
+/* 測試頁面 */
+.page {
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 20px;
+}
+
+.testBtn {
+    padding: 12px 24px;
+    border: 0;
+    border-radius: 5px;
+    color: white;
+    cursor: pointer;
+    font-size: 16px;
+    font-weight: bold;
+}
+
+.successBtn { background: #28a745; }
+.errorBtn { background: #dc3545; }
+.warningBtn { background: #e0a800; }
+
+/* 遮罩 */
+.modalOverlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.55);
+    display: none;
+    justify-content: center;
+    align-items: center;
+    z-index: 99999;
+    padding: 20px;
+}
+
+.modalOverlay.active {
+    display: flex;
+}
+
+/* 視窗 */
+.ModalBox {
+    background: white;
+    padding: 40px 30px;
+    border-radius: 8px;
+    box-shadow: 0 4px 25px rgba(0,0,0,0.3);
+    text-align: center;
+    max-width: 500px;
+    width: 100%;
+    max-height: 90vh;
+    overflow-y: auto;
+    animation: modalAppear 0.25s
+        cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+@keyframes modalAppear {
+    from {
+        opacity: 0;
+        transform: scale(0.92);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+.PModalTitle {
+    font-size: 24px;
+    color: #333;
+    margin: 10px 0;
+    font-weight: bold;
+}
+
+.PModalSubtitle {
+    font-size: 16px;
+    color: #666;
+    margin: 10px 0 25px;
+    line-height: 1.5;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+.closeBtn {
+    padding: 12px 35px;
+    font-size: 16px;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-weight: bold;
+    color: white;
+    background-color: var(--btn-color, #007bff);
+    transition: filter 0.2s;
+}
+
+.closeBtn:hover {
+    filter: brightness(0.85);
+}
+
+.closeBtn:focus-visible {
+    outline: 3px solid #80bdff;
+    outline-offset: 3px;
+}
+
+.closeBtn[hidden] {
+    display: none;
+}
+
+/* SVG 圖示 */
+.status-icon-wrapper {
+    width: 80px;
+    height: 80px;
+    margin: 0 auto 15px;
+}
+
+.status-svg {
+    width: 100%;
+    height: 100%;
+}
+
+.svg-circle {
+    stroke-dasharray: 166;
+    stroke-dashoffset: 166;
+    stroke-width: 3;
+    stroke-miterlimit: 10;
+    animation: strokeCircle 0.6s
+        cubic-bezier(0.25, 1, 0.5, 1) forwards;
+}
+
+.svg-line {
+    fill: none;
+    stroke-width: 4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 100;
+    stroke-dashoffset: 100;
+}
+
+/* 成功 */
+.success-circle { stroke: #dbf5db; }
+
+.success-check {
+    stroke: #66cc66;
+    animation: strokeLine 0.35s
+        cubic-bezier(0.25, 1, 0.5, 1)
+        0.3s forwards;
+}
+
+/* 錯誤 */
+.error-circle { stroke: #fcdbd9; }
+
+.error-line1 {
+    stroke: #ef5350;
+    animation: strokeLine 0.3s
+        cubic-bezier(0.25, 1, 0.5, 1)
+        0.3s forwards;
+}
+
+.error-line2 {
+    stroke: #ef5350;
+    animation: strokeLine 0.3s
+        cubic-bezier(0.25, 1, 0.5, 1)
+        0.45s forwards;
+}
+
+/* 警告 */
+.warning-circle { stroke: #ffeeba; }
+
+.warning-i-line {
+    stroke: #ffc107;
+    animation: strokeLine 0.3s
+        cubic-bezier(0.25, 1, 0.5, 1)
+        0.3s forwards;
+}
+
+.warning-i-dot {
+    fill: #ffc107;
+    transform: scale(0);
+    transform-origin: 26px 38px;
+    animation: scaleDot 0.25s
+        cubic-bezier(0.175, 0.885, 0.32, 1.275)
+        0.5s forwards;
+}
+
+@keyframes strokeCircle {
+    to { stroke-dashoffset: 0; }
+}
+
+@keyframes strokeLine {
+    to { stroke-dashoffset: 0; }
+}
+
+@keyframes scaleDot {
+    to { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ModalBox,
+    .svg-circle,
+    .svg-line,
+    .warning-i-dot {
+        animation: none !important;
+    }
+
+    .svg-circle,
+    .svg-line {
+        stroke-dashoffset: 0 !important;
+    }
+
+    .warning-i-dot {
+        transform: scale(1) !important;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<!-- 測試按鈕 -->
+<div class="page" id="testPage">
+    <button class="testBtn successBtn"
+        onclick="showCustomModal('成功', '恭喜你完成本單元的所有練習題！\n獲得代幣 1 個。')">
+        測試成功
+    </button>
+
+    <button class="testBtn errorBtn"
+        onclick="showCustomModal('錯誤', '答題不正確，請重新檢查您的計算步驟。')">
+        測試錯誤
+    </button>
+
+    <button class="testBtn warningBtn"
+        onclick="showCustomModal('警告', '此題已經討論結束，請點擊關閉前往下一題。')">
+        測試警告
+    </button>
+</div>
+
+<!-- Modal -->
+<div id="modalOverlay"
+     class="modalOverlay"
+     onclick="handleOverlayClick(event)">
+
+    <div class="ModalBox"
+         role="dialog"
+         aria-modal="true"
+         aria-labelledby="modalTitle"
+         aria-describedby="modalSubtitle">
+
+        <div id="modalIcon"></div>
+
+        <div id="modalTitle"
+             class="PModalTitle"></div>
+
+        <div id="modalSubtitle"
+             class="PModalSubtitle"></div>
+
+        <button id="modalCloseBtn"
+                class="closeBtn"
+                type="button"
+                onclick="handleButtonAction()">
+            關閉
+        </button>
+    </div>
+</div>
+
+<script>
+"use strict";
+
+const overlay = document.getElementById("modalOverlay");
+const modalIcon = document.getElementById("modalIcon");
+const modalTitle = document.getElementById("modalTitle");
+const modalSubtitle = document.getElementById("modalSubtitle");
+const closeBtn = document.getElementById("modalCloseBtn");
+const testPage = document.getElementById("testPage");
+
+let previousFocus = null;
+let previousOverflow = "";
+
+/* SVG 圖示 */
+const icons = {
+    "成功": `
+        <div class="status-icon-wrapper">
+            <svg class="status-svg"
+                 viewBox="0 0 52 52"
+                 aria-hidden="true">
+                <circle class="svg-circle success-circle"
+                    cx="26" cy="26" r="25" fill="none"/>
+                <path class="svg-line success-check"
+                    pathLength="100"
+                    d="M14.1 27.2l7.1 7.2 16.7-16.8"/>
+            </svg>
+        </div>`,
+
+    "錯誤": `
+        <div class="status-icon-wrapper">
+            <svg class="status-svg"
+                 viewBox="0 0 52 52"
+                 aria-hidden="true">
+                <circle class="svg-circle error-circle"
+                    cx="26" cy="26" r="25" fill="none"/>
+                <path class="svg-line error-line1"
+                    pathLength="100"
+                    d="M16 16l20 20"/>
+                <path class="svg-line error-line2"
+                    pathLength="100"
+                    d="M36 16L16 36"/>
+            </svg>
+        </div>`,
+
+    "警告": `
+        <div class="status-icon-wrapper">
+            <svg class="status-svg"
+                 viewBox="0 0 52 52"
+                 aria-hidden="true">
+                <circle class="svg-circle warning-circle"
+                    cx="26" cy="26" r="25" fill="none"/>
+                <path class="svg-line warning-i-line"
+                    pathLength="100"
+                    d="M26 14v16"/>
+                <circle class="warning-i-dot"
+                    cx="26" cy="38" r="2.5"/>
+            </svg>
+        </div>`
+};
+
+/* URL 參數 */
+const params = new URLSearchParams(window.location.search);
+
+const status = (params.get("e") || "success")
+    .trim()
+    .toLowerCase();
+
+const modalConfig = {
+    success: {
+        type: "成功",
+        message: "恭喜你完成本單元的所有練習題！\n獲得代幣 1 個。"
+    },
+    error: {
+        type: "錯誤",
+        message: "答題不正確，請重新檢查您的計算步驟。"
+    },
+    warning: {
+        type: "警告",
+        message: "此題已經討論結束，請點擊關閉前往下一題。"
+    }
+};
+
+const config = Object.prototype.hasOwnProperty.call(modalConfig, status)
+    ? modalConfig[status]
+    : modalConfig.success;
+
+const customMessage = params.get("msg");
+
+/* 自訂按鈕 */
+const buttonText = params.get("btn") ?? "關閉";
+const buttonColor = params.get("color") ?? "blue";
+const buttonAction = (params.get("action") || "close")
+    .trim()
+    .toLowerCase();
+
+const colorMap = {
+    blue: "#007bff",
+    red: "#dc3545",
+    green: "#28a745",
+    yellow: "#e0a800",
+    gray: "#6c757d",
+    black: "#343a40"
+};
+
+const validColor = /^#[0-9a-fA-F]{6}$/.test(buttonColor)
+    ? buttonColor
+    : (Object.prototype.hasOwnProperty.call(
+        colorMap, buttonColor.toLowerCase()
+    ) ? colorMap[buttonColor.toLowerCase()] : colorMap.blue);
+
+const validActions = ["close", "back", "reload", "hide"];
+
+const action = validActions.includes(buttonAction)
+    ? buttonAction
+    : "close";
+
+closeBtn.textContent = buttonText;
+closeBtn.style.setProperty("--btn-color", validColor);
+closeBtn.hidden = action === "hide";
+
+/* 顯示視窗 */
+function showCustomModal(sStatusType, sCustomSubtitle) {
+
+    if (!Object.prototype.hasOwnProperty.call(icons, sStatusType)) {
+        console.error("不支援的狀態類型:", sStatusType);
+        return;
+    }
+
+    if (!overlay.classList.contains("active")) {
+        previousFocus = document.activeElement;
+        previousOverflow = document.body.style.overflow;
+    }
+
+    // 重新產生 SVG 以播放動畫
+    modalIcon.innerHTML = icons[sStatusType];
+    modalTitle.textContent = sStatusType;
+
+    const subtitle = String(sCustomSubtitle ?? "")
+        .replace(/<br\s*\/?>/gi, "\n");
+
+    modalSubtitle.textContent = subtitle;
+
+    overlay.classList.add("active");
+    document.body.style.overflow = "hidden";
+    testPage.inert = true;
+
+    if (!closeBtn.hidden) {
+        closeBtn.focus();
+    }
+}
+
+/* 關閉視窗 */
+function closeModal() {
+
+    if (!overlay.classList.contains("active")) {
+        return;
+    }
+
+    overlay.classList.remove("active");
+    document.body.style.overflow = previousOverflow;
+    testPage.inert = false;
+
+    if (previousFocus &&
+        typeof previousFocus.focus === "function") {
+        previousFocus.focus();
+    }
+}
+
+/* 按鈕動作 */
+function handleButtonAction() {
+
+    switch (action) {
+        case "back":
+            if (window.history.length > 1) {
+                window.history.back();
+            } else {
+                closeModal();
+            }
+            break;
+
+        case "reload":
+            window.location.reload();
+            break;
+
+        case "hide":
+            break;
+
+        default:
+            closeModal();
+    }
+}
+
+/* 點擊遮罩 */
+function handleOverlayClick(event) {
+    if (event.target === overlay) {
+        closeModal();
+    }
+}
+
+/* 鍵盤 */
+document.addEventListener("keydown", function(event) {
+
+    if (!overlay.classList.contains("active")) {
+        return;
+    }
+
+    if (event.key === "Escape") {
+        event.preventDefault();
+        closeModal();
+    }
+
+    if (event.key === "Tab" && !closeBtn.hidden) {
+        event.preventDefault();
+        closeBtn.focus();
+    }
+});
+
+/* 自動顯示 */
+showCustomModal(
+    config.type,
+    customMessage ?? config.message
+);
+</script>
+
+</body>
+</html>
